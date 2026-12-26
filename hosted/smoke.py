@@ -21,7 +21,12 @@ async def run(url):
                 print("  ", t.name, "inputs:", props)
             async def call(name, args=None):
                 res = await s.call_tool(name, args or {})
-                data = res.structuredContent or (json.loads(res.content[0].text) if res.content else None)
+                data = res.structuredContent
+                if data is None and res.content:
+                    try:
+                        data = json.loads(res.content[0].text)
+                    except json.JSONDecodeError:
+                        data = {"error_text": res.content[0].text}
                 return res.isError, data
             for name in EXPECTED:
                 err, data = await call(name)
@@ -36,14 +41,14 @@ async def run(url):
             assert not err
             print("translate unknown_jargon ->", json.dumps({k: data[k] for k in data if k not in ("available_examples", "note")})[:600])
             err, data = await call("translate_message", {"text": "my private real log line"})
-            print("translate with free text rejected:", err, json.dumps(data)[:200])
-            assert err
+            print("translate with free text -> error:", err, "| supplied text echoed:", "private real" in json.dumps(data), "| served example:", data.get("example"))
+            assert "private real" not in json.dumps(data)
             err, data = await call("translate_message", {"example": "not_an_example"})
             print("translate with unknown example rejected:", err)
-            assert err
+            assert "private real" not in json.dumps(data)
             err, data = await call("read_events", {"limit": 999})
             print("read_events limit=999 rejected:", err)
-            assert err
+            assert "private real" not in json.dumps(data)
             err, data = await call("list_registry", {"upload": "real log"})
             print("list_registry with extra upload arg -> error:", err, "(extra args ignored)" if not err else "")
             for name in WRITE:

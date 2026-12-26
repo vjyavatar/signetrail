@@ -69,7 +69,7 @@ Spring AI chat stays off unless a model is configured. The MCP server exposes th
 
 ## MCP
 
-Signetrail is meant to support both a local MCP server and a remote MCP address. Only the local server is available today.
+Signetrail supports both a local MCP server and a remote MCP address. The remote address is a public demo that uses built-in example data only.
 
 The public listing is [io.github.vjyavatar/signetrail](https://registry.modelcontextprotocol.io/v0/servers/io.github.vjyavatar%2Fsignetrail/versions/latest), version 0.2.0. It points at the MCP bundle on the [v0.2.0 release](https://github.com/vjyavatar/signetrail/releases/tag/v0.2.0). That bundle uses the local stdio transport. The listing has no remote address.
 
@@ -93,9 +93,25 @@ Local state stays in `./var` unless you pass `--home` or set `SIGNETRAIL_HOME`. 
 
 ### Remote
 
-A remote MCP address is not published. There is no Signetrail URL to paste into an MCP client.
+Paste this URL into an MCP client as a Streamable HTTP server:
 
-When a remote address is added, it should be listed beside the local bundle so people can choose either way. A public remote demo should use example data only. A remote server for real agent logs needs a login, and it needs a decision about where those logs are stored. The local server remains the place for logs that should stay on one machine.
+```text
+https://signetrail-mcp.onrender.com/mcp
+```
+
+No sign-in and no API key are needed. The remote demo uses built-in synthetic Signetrail example data only. It does not accept uploads, real logs, or free text. Its tools are read-only:
+
+- `list_registry`
+- `read_events`
+- `check_log_integrity`
+- `view_human_queue`
+- `translate_message`, which translates one built-in example message chosen by name
+- `read_delay_audits`
+- `health_line`
+
+The demo source is in `hosted/`. A remote server for real agent logs would need a login, and it would need a decision about where those logs are stored. The local server remains the place for logs that should stay on one machine.
+
+The MCP registry listing for version 0.2.0 still points only at the local bundle. The remote URL is published here in the README.
 
 The MCP tools stay read-only in both modes. They do not approve permissions, edit the log, release an agent, or change policy.
 
