@@ -2,7 +2,7 @@
 
 Signetrail is a local, model-agnostic oversight app for AI agents. The trusted enforcement is the app itself: an external control plane, a tamper-evident log, and fixed rules. Monitors advise and score. They cannot disable logging, approve permissions, approve reviews, or approve updates.
 
-This version runs on one machine. It is unpublished. The Python app is the primary implementation. A Spring AI module in `spring/` provides the same local oversight CLI and a read-only MCP server.
+This version runs on one machine. The source and the 0.2.0 release are public on GitHub, and the local MCP bundle is listed in the MCP registry. The Python app is the primary implementation. A Spring AI module in `spring/` provides the same local oversight CLI and a read-only MCP server.
 
 Copyright (c) 2026 Vijay Saradhi Dhulipala. All rights reserved.
 
@@ -69,21 +69,35 @@ Spring AI chat stays off unless a model is configured. The MCP server exposes th
 
 ## MCP
 
-The registry metadata follows the same local pattern as RecallFerry, with PyPI as the matching package type for the Python implementation:
+Signetrail is meant to support both a local MCP server and a remote MCP address. Only the local server is available today.
 
-- `server.json` uses schema `https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json`
-- intended registry name `io.github.vjyavatar/signetrail`
-- PyPI package `signetrail`, stdio transport, `runtimeHint` `uvx`, positional argument `mcp`
-- `package.json` sets `mcpName` to `io.github.vjyavatar/signetrail` for a later npm publish, and is marked private
-- companion skill: `skills/signetrail/SKILL.md`
+The public listing is [io.github.vjyavatar/signetrail](https://registry.modelcontextprotocol.io/v0/servers/io.github.vjyavatar%2Fsignetrail/versions/latest), version 0.2.0. It points at the MCP bundle on the [v0.2.0 release](https://github.com/vjyavatar/signetrail/releases/tag/v0.2.0). That bundle uses the local stdio transport. The listing has no remote address.
 
-Until a package is published, start the local server from this checkout:
+### Local
+
+Download `signetrail-0.2.0.mcpb` from the release and open it with an MCP client that supports MCP bundles. The bundle starts the read-only MCP server on your computer.
+
+From a source checkout, start the same local server with:
 
 ```bash
 python3 -m signetrail --home ./var mcp
 ```
 
-Client setup is in `docs/mcp.md`. Registry registration is prepared, not performed. There is no `vjyavatar/signetrail` GitHub repository yet, and the MCP registry has no Signetrail listing.
+The Spring AI module can start the same local read-only server:
+
+```bash
+java -jar spring/target/signetrail-spring.jar --home ./var mcp
+```
+
+Local state stays in `./var` unless you pass `--home` or set `SIGNETRAIL_HOME`. Client setup is in `docs/mcp.md`. The companion skill is `skills/signetrail/SKILL.md`.
+
+### Remote
+
+A remote MCP address is not published. There is no Signetrail URL to paste into an MCP client.
+
+When a remote address is added, it should be listed beside the local bundle so people can choose either way. A public remote demo should use example data only. A remote server for real agent logs needs a login, and it needs a decision about where those logs are stored. The local server remains the place for logs that should stay on one machine.
+
+The MCP tools stay read-only in both modes. They do not approve permissions, edit the log, release an agent, or change policy.
 
 ## Tests
 
