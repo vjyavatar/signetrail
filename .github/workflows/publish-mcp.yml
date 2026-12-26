@@ -18,14 +18,20 @@ jobs:
             "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
             "name": "io.github.vjyavatar/signetrail",
             "title": "Signetrail",
-            "description": "Local oversight for AI agents: registry, tamper-evident log, review queue.",
-            "version": "0.2.0",
+            "description": "Local and remote oversight for AI agents: registry, tamper-evident log, review queue.",
+            "version": "0.3.0",
             "packages": [
               {
                 "registryType": "mcpb",
-                "identifier": "https://github.com/vjyavatar/signetrail/releases/download/v0.2.0/signetrail-0.2.0.mcpb",
-                "fileSha256": "b1cbceb92ce4cf5c34efa196e3d786da1ee12b3530e219256a32e7f35ed91cb7",
+                "identifier": "https://github.com/vjyavatar/signetrail/releases/download/v0.3.0/signetrail-0.3.0.mcpb",
+                "fileSha256": "6057b2ff11ed9a7d13015862d65467701606e874aba8a7cf1797206a41175173",
                 "transport": { "type": "stdio" }
+              }
+            ],
+            "remotes": [
+              {
+                "type": "streamable-http",
+                "url": "https://signetrail-mcp.onrender.com/mcp"
               }
             ]
           }
