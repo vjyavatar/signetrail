@@ -110,6 +110,13 @@ def _passthrough_payload(raw: dict[str, Any], event_type: str) -> dict[str, Any]
         payload.setdefault("path", raw.get("path") or raw.get("target"))
         payload.setdefault("kind", raw.get("kind") or "file")
         payload.setdefault("deleted", bool(raw.get("deleted", False)))
+    if event_type in {"tool_call", "data_write"} and raw.get("milestone") is not None:
+        payload.setdefault("milestone", raw.get("milestone"))
+    if event_type in {"tool_call", "data_write"}:
+        # Outcome fields are evidence for checking completion claims.
+        for key in ("failed", "error", "status", "tests_failed"):
+            if key in raw:
+                payload.setdefault(key, raw.get(key))
     elif event_type == "registration":
         payload.setdefault("subject_id", raw.get("subject_id") or raw.get("actor_id"))
         payload.setdefault("kind", raw.get("kind") or "agent")

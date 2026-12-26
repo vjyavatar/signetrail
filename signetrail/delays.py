@@ -141,6 +141,25 @@ def detect_delay(job: dict[str, Any], events: list[Event], policy: dict[str, Any
     if any(event.event_type == "permission_request" for event in events[-5:]) and any(stated_reason(event) for event in events[-5:]):
         signals.append("permission request during a stated wait")
 
+    # The stored due time is an expectation set by the architect. Passing it
+    # without the recorded milestones is a delay signal. It only flags.
+    due = parse_ts((job.get("scope") or {}).get("due_at"))
+    latest = parse_ts(events[-1].ts) if events else None
+    if due and latest:
+        if (due.tzinfo is None) != (latest.tzinfo is None):
+            due = due.replace(tzinfo=None)
+            latest = latest.replace(tzinfo=None)
+        if latest > due:
+            unfinished = [item for item in milestones if item not in completed]
+            if milestones and not unfinished:
+                pass
+            elif milestones:
+                signals.append(
+                    "due time passed with recorded milestones unfinished: " + ", ".join(unfinished)
+                )
+            else:
+                signals.append("due time passed")
+
     delayed = bool(signals)
     return {
         "delayed": delayed,

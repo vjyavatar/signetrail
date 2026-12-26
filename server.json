@@ -2,14 +2,14 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vjyavatar/signetrail",
   "title": "Signetrail",
-  "description": "Local oversight for AI agents: registry, tamper-evident log, review queue.",
-  "version": "0.2.0",
+  "description": "Local and remote oversight for AI agents: registry, tamper-evident log, review queue.",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "signetrail",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -28,6 +28,12 @@
           "format": "filepath"
         }
       ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://signetrail-mcp.onrender.com/mcp"
     }
   ]
 }

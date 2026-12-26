@@ -13,7 +13,7 @@
 
   <groupId>dev.signetrail</groupId>
   <artifactId>signetrail-spring</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <name>Signetrail Spring AI</name>
   <description>Local Spring Boot oversight CLI for AI agents, with a read-only MCP server.</description>
 

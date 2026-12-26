@@ -12,16 +12,19 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(server["$schema"], "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json")
         self.assertEqual(server["name"], SERVER_NAME)
         self.assertLessEqual(len(server["description"]), 100)
-        self.assertEqual(server["version"], "0.2.0")
+        self.assertEqual(server["version"], "0.3.0")
         self.assertNotIn("repository", server)
         package = server["packages"][0]
         self.assertEqual(package["registryType"], "pypi")
         self.assertEqual(package["registryBaseUrl"], "https://pypi.org")
         self.assertEqual(package["identifier"], "signetrail")
-        self.assertEqual(package["version"], "0.2.0")
+        self.assertEqual(package["version"], "0.3.0")
         self.assertEqual(package["runtimeHint"], "uvx")
         self.assertEqual(package["transport"]["type"], "stdio")
         self.assertEqual(package["packageArguments"], [{"type": "positional", "value": "mcp"}])
+        remote = server["remotes"][0]
+        self.assertEqual(remote["type"], "streamable-http")
+        self.assertEqual(remote["url"], "https://signetrail-mcp.onrender.com/mcp")
 
     def test_ownership_markers_match_registry_name(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

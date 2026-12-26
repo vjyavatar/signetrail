@@ -118,6 +118,9 @@ class ChainLog:
                 problems.append(f"tampered entry at seq {seq}: hash mismatch")
             expected_prev = str(digest)
 
+        if self.evidence_path and target == self.path and entries and not self.evidence_path.exists():
+            problems.append("evidence copy is missing")
+
         if self.evidence_path and target == self.path and self.evidence_path.exists():
             evidence = self.verify_copy()
             if not evidence["ok"]:

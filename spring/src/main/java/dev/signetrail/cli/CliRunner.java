@@ -96,7 +96,7 @@ public class CliRunner implements ApplicationRunner, ExitCodeGenerator {
 
 	private static String help() {
 		return """
-				Signetrail Spring 0.2.0
+				Signetrail Spring 0.3.0
 				Local Spring Boot CLI for AI agent oversight. Spring AI chat is optional and off by default.
 
 				Usage:

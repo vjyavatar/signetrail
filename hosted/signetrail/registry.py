@@ -66,6 +66,13 @@ class Registry:
         budget: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         existing = self._jobs.get(job_id) or {}
+        already = job_id in self._jobs
+        # A later registration must not replace scope or budget. Those changes
+        # go through the architect (assign_scope, or an approved budget request).
+        if already:
+            scope = None
+            budget = None
+            assigned_task = ""
         record = {
             "job_id": job_id,
             "assigned_task": assigned_task or existing.get("assigned_task") or "",
@@ -108,6 +115,10 @@ class Registry:
     ) -> dict[str, Any]:
         if job_id not in self._jobs:
             self.register_job(job_id, assigned_task or "")
+        # Re-registering an existing agent must not lift a pause, quarantine,
+        # revocation, or retirement, and must not change its permissions.
+        if agent_id in self._agents:
+            return dict(self._agents[agent_id])
         job = self._jobs[job_id]
         record = {
             "agent_id": agent_id,

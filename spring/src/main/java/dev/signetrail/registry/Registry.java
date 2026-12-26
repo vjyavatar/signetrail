@@ -60,6 +60,14 @@ public class Registry {
 	public Map<String, Object> registerJob(String jobId, String assignedTask, String owner, Map<String, Object> scope,
 			Map<String, Object> budget) {
 		Map<String, Object> existing = jobs.getOrDefault(jobId, Map.of());
+		boolean already = jobs.containsKey(jobId);
+		// A later registration must not replace scope or budget. Those changes
+		// go through the architect (assignScope, or an approved budget request).
+		if (already) {
+			scope = null;
+			budget = null;
+			assignedTask = "";
+		}
 		Map<String, Object> record = new LinkedHashMap<>();
 		record.put("job_id", jobId);
 		record.put("assigned_task", assignedTask == null || assignedTask.isBlank()
@@ -107,6 +115,11 @@ public class Registry {
 			String modelFamily, String owner, List<String> permissions, String registeredBy) {
 		if (!jobs.containsKey(jobId)) {
 			registerJob(jobId, "", "human", null, null);
+		}
+		// Re-registering an existing agent must not lift a pause, quarantine,
+		// revocation, or retirement, and must not change its permissions.
+		if (agents.containsKey(agentId)) {
+			return new LinkedHashMap<>(agents.get(agentId));
 		}
 		Map<String, Object> job = jobs.get(jobId);
 		Map<String, Object> record = new LinkedHashMap<>();

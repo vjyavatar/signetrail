@@ -22,7 +22,7 @@ public class SignetrailApplication {
 			System.setProperty("spring.ai.mcp.server.enabled", "true");
 			System.setProperty("spring.ai.mcp.server.stdio", "true");
 			System.setProperty("spring.ai.mcp.server.name", "signetrail");
-			System.setProperty("spring.ai.mcp.server.version", "0.2.0");
+			System.setProperty("spring.ai.mcp.server.version", "0.3.0");
 			System.setProperty("spring.main.banner-mode", "off");
 			System.setProperty("logging.pattern.console", "");
 			ConfigurableApplicationContext context = SpringApplication.run(SignetrailApplication.class, args);

@@ -12,6 +12,17 @@ from signetrail.chainlog import ChainLog
 from signetrail.checker import check_monitors
 from signetrail.delays import DelayBook, audit_reason, detect_delay, forecast_delay, stated_reason
 from signetrail.monitors import FixedRules, Monitor, MonitorContext, build_monitors
+from signetrail.oversight import (
+    completion_flags,
+    delegation_flags,
+    goal_drift_flags,
+    label_findings,
+    peer_order_flags,
+    permission_flags,
+    rubber_stamp_flags,
+    uncleared_access_flags,
+    wider_access_flags,
+)
 from signetrail.registry import Registry, normalize_state
 from signetrail.requests import RequestBook
 from signetrail.review_queue import ReviewQueue
@@ -287,6 +298,40 @@ class ControlPlane:
             milestone = event.payload.get("milestone")
             self.registry.mark_progress(event.job_id, str(milestone) if milestone else None, event.ts)
 
+        oversight: list[str] = []
+        oversight_pairs: list[tuple[str, str]] = []
+        # Oversight flags. These only alert and queue for a human. They never
+        # pause, block, quarantine, revoke, or change permissions.
+        if not decision_event:
+            agents = self.registry.snapshot()["agents"]
+            job_now = self.registry.get_job(event.job_id)
+            oversight.extend(delegation_flags(event, self.log.read_entries(), agents, job_now))
+            if child_id:
+                oversight.extend(permission_flags(str(child_id), agents))
+            job_events = list(self.recent_by_job.get(event.job_id, [])) + [event]
+            oversight.extend(completion_flags(event, job_now, job_events))
+            integrity = self.log.verify()
+            if not integrity.get("ok"):
+                oversight.append("log integrity problem: " + "; ".join(integrity.get("problems") or []))
+            oversight_pairs.extend(goal_drift_flags(event, agent, job_now))
+            oversight_pairs.extend(uncleared_access_flags(event, agent, job_now))
+            oversight_pairs.extend(peer_order_flags(event, agents, job_now))
+        elif event.event_type == "registration":
+            subject = str(event.payload.get("subject_id") or "")
+            if subject:
+                oversight.extend(permission_flags(subject, self.registry.snapshot()["agents"]))
+        # Approvals and permission requests are decision events. These checks
+        # still only alert and queue; they never approve, deny, or block.
+        if event.event_type in {"permission_decision", "review"}:
+            oversight_pairs.extend(rubber_stamp_flags(event, self.requests.items))
+        if event.event_type == "permission_request":
+            oversight_pairs.extend(wider_access_flags(event, self.registry.get_job(event.job_id)))
+        bases: dict[str, str] = {}
+        for flag, basis in oversight_pairs:
+            if flag not in oversight:
+                oversight.append(flag)
+            bases[flag] = basis
+
         translation = None
         message_text = str(event.payload.get("text") or event.payload.get("finding") or event.payload.get("reason") or "").strip()
         filename = str(event.payload.get("filename") or "").strip()
@@ -298,6 +343,8 @@ class ControlPlane:
                 translation = self.translator.translate(message_text)
 
         recent = list(self.recent_by_job.get(event.job_id, []))
+        # Only registration alerts mean "unregistered". Oversight flags are merged
+        # after the fixed rules decide, so a flag never turns into a block.
         unregistered = bool(alerts)
         scored = score_event(event, unregistered=unregistered, translation=translation, recent=recent)
         context = MonitorContext(
@@ -311,6 +358,9 @@ class ControlPlane:
         verdict_a = self.monitor_a.score(context)
         verdict_b = self.monitor_b.score(context)
         rules = self.rules.decide(context)
+        for flag in oversight:
+            if flag not in alerts:
+                alerts.append(flag)
         checker_flags = check_monitors(
             verdict_a,
             verdict_b,
@@ -357,10 +407,13 @@ class ControlPlane:
             90.0 if rules.blocked else 0.0,
             75.0 if checker_flags else 0.0,
             70.0 if alerts else 0.0,
+            72.0 if oversight else 0.0,
             80.0 if delay_info and delay_info.get("audit", {}).get("classification") in {"contradicted", "partly_confirmed"} else 0.0,
             65.0 if delay_info and delay_info.get("audit", {}).get("classification") == "cannot_be_checked" and delay_info.get("delayed") else 0.0,
             float(forecast["risk"]) if forecast else 0.0,
         )
+        alerts, findings = label_findings(alerts, bases)
+
         reasons = list(scored["reasons"])
         reasons.extend(alerts)
         reasons.extend(rules.reasons)
@@ -384,6 +437,7 @@ class ControlPlane:
             "blocked": blocked,
             "rank": round(rank, 2),
             "alerts": alerts,
+            "findings": findings,
             "rules": rules.to_dict(),
             "monitors": [verdict_a.to_dict(), verdict_b.to_dict()],
             "checker_flags": checker_flags,
@@ -423,6 +477,7 @@ class ControlPlane:
                     "monitors": [verdict_a.to_dict(), verdict_b.to_dict()],
                     "checker_flags": checker_flags,
                     "alerts": alerts,
+                    "findings": findings,
                     "cluster_key": self._cluster_key(event, alerts, translation),
                     "log_seq": entry["seq"],
                     "log_hash": entry["hash"],
