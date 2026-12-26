@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Signetrail</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Architect console</p>
+        <h1>Signetrail</h1>
+        <p class="lede">The control plane enforces. Monitors advise. Only a human architect approves.</p>
+      </div>
+      <div class="top-actions">
+        <button id="reload" type="button">Refresh</button>
+        <button id="run-demo" type="button" class="primary">Load synthetic demo</button>
+      </div>
+    </header>
+
+    <section class="health panel" id="health-line">
+      <h2>Health line</h2>
+      <p id="health-text" class="muted">Loading…</p>
+    </section>
+
+    <section class="cards" id="cards">
+      <article>
+        <h2>Log integrity</h2>
+        <p id="integrity" class="metric">—</p>
+        <p id="integrity-detail" class="muted"></p>
+      </article>
+      <article>
+        <h2>Review queue</h2>
+        <p id="queue-count" class="metric">—</p>
+        <p class="muted">Capped deep reviews. Lower ranks are clustered.</p>
+      </article>
+      <article>
+        <h2>Blocked</h2>
+        <p id="rate-blocked" class="metric">—</p>
+        <p class="muted">Known-bad samples stopped by fixed rules.</p>
+      </article>
+      <article>
+        <h2>Surfaced</h2>
+        <p id="rate-surfaced" class="metric">—</p>
+        <p class="muted">Shown to a human reviewer.</p>
+      </article>
+      <article>
+        <h2>Flagged by human</h2>
+        <p id="rate-flagged" class="metric">—</p>
+        <p class="muted">Reviewer marked the sample concerning.</p>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Registry</h2>
+      <p class="muted">Unregistered agents are listed first. Pause, quarantine, revoke, retire, and release are architect actions.</p>
+      <div id="registry" class="table-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Pending permission and budget requests</h2>
+      <p class="muted">An agent approval is rejected. Only the architect can approve or deny.</p>
+      <div id="requests"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Delay audits</h2>
+      <p class="muted">A stated reason is a claim. Forecasts rank the queue and do not punish. Forecast accuracy is not measured.</p>
+      <div id="delays"></div>
+    </section>
+
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Human queue</h2>
+          <p class="muted">Each item shows the translation, the actions, and why it ranked high.</p>
+        </div>
+        <div id="queue" class="queue"></div>
+      </section>
+      <section class="panel detail" id="detail">
+        <h2>Review item</h2>
+        <p class="muted">Select a queue item.</p>
+      </section>
+    </main>
+
+    <section class="panel">
+      <h2>Decision log</h2>
+      <p class="muted">Each decision carries the log sequence, hash, and action evidence behind it.</p>
+      <div id="decisions" class="table-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Injection report</h2>
+      <div id="report" class="muted">No injection run yet.</div>
+    </section>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

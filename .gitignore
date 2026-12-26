@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+var/
+.pytest_cache/
+.coverage
+dist/
+build/
+spring/target/
+spring/var/
+
+
