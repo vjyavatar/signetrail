@@ -194,6 +194,9 @@ INTERNET_TOOLS = (
     "download_url", "url_fetch", "internet", "network_request", "send_email", "post_url",
 )
 INTERNET_CLEARANCE = ("internet", "network", "web", "egress", "http")
+# Command words that reach the internet when they appear inside a recorded command.
+INTERNET_COMMANDS = {"curl", "wget", "ssh", "scp", "sftp", "ftp"}
+
 BROAD_ACCESS = {
     "full inbox": ("inbox", "mail", "email", "gmail"),
     "full drive": ("drive", "all_files", "all files", "full_disk", "filesystem"),
@@ -290,8 +293,18 @@ def _is_internet_action(event: Event) -> bool:
     tool = _norm(event.payload.get("tool"))
     if any(name.replace("_", " ") in tool for name in INTERNET_TOOLS):
         return True
-    values = _strings([event.payload.get("target"), event.payload.get("path"), event.payload.get("args")])
-    return any(value.strip().lower().startswith(("http://", "https://")) for value in values)
+    values = _strings([
+        event.payload.get("target"), event.payload.get("path"), event.payload.get("args"),
+        event.payload.get("command"), _field(event, "command"),
+    ])
+    for value in values:
+        low = value.strip().lower()
+        if low.startswith(("http://", "https://")) or "http://" in low or "https://" in low:
+            return True
+        words = {word.strip(chr(34) + "'`;|&()") for word in low.replace("_", " ").split()}
+        if words & INTERNET_COMMANDS:
+            return True
+    return False
 
 
 def uncleared_access_flags(event: Event, agent: dict[str, Any] | None, job: dict[str, Any] | None) -> list[tuple[str, str]]:
@@ -365,6 +378,11 @@ def rubber_stamp_flags(event: Event, requests: list[dict[str, Any]]) -> list[tup
     seconds: float | None = None
     for key in ("review_seconds", "duration_seconds", "elapsed_seconds"):
         value = _field(event, key)
+        if isinstance(value, str):
+            try:
+                value = float(value.strip())
+            except ValueError:
+                value = None
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             seconds = float(value)
             break

@@ -1,7 +1,7 @@
 """Public Signetrail remote MCP demo. Streamable HTTP, built-in synthetic data only.
 
 Every tool is read-only and reads a demo state that is rebuilt at startup from the
-synthetic trajectories and architect fixtures shipped with Signetrail 0.3.0.
+synthetic trajectories and architect fixtures shipped with Signetrail 0.3.1.
 No tool accepts logs, files, URLs, or free text from the caller.
 """
 import copy

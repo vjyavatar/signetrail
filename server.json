@@ -3,31 +3,15 @@
   "name": "io.github.vjyavatar/signetrail",
   "title": "Signetrail",
   "description": "Local and remote oversight for AI agents: registry, tamper-evident log, review queue.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "packages": [
     {
-      "registryType": "pypi",
-      "registryBaseUrl": "https://pypi.org",
-      "identifier": "signetrail",
-      "version": "0.3.0",
-      "runtimeHint": "uvx",
+      "registryType": "mcpb",
+      "identifier": "https://github.com/vjyavatar/signetrail/releases/download/v0.3.1/signetrail-0.3.1.mcpb",
+      "fileSha256": "402fc41fb6d210685948bdcbc7fde93ee67b357a4ba660ff9e18b23b885309fc",
       "transport": {
         "type": "stdio"
-      },
-      "packageArguments": [
-        {
-          "type": "positional",
-          "value": "mcp"
-        }
-      ],
-      "environmentVariables": [
-        {
-          "name": "SIGNETRAIL_HOME",
-          "description": "Local state directory for the Signetrail log, registry, and queue.",
-          "isRequired": false,
-          "format": "filepath"
-        }
-      ]
+      }
     }
   ],
   "remotes": [
