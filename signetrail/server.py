@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
 import json
+import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -23,11 +25,18 @@ CONTENT_TYPES = {
 }
 
 
+LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
+
+
 def serve(home: Path, host: str = "127.0.0.1", port: int = 8765) -> None:
     plane = ControlPlane(home)
+    # One random token per server start. It is placed only in the review page
+    # served to this machine, so another website cannot read it.
+    ui_token = secrets.token_urlsafe(32)
 
     class Handler(SignetrailHandler):
         control = plane
+        architect_token = ui_token
 
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"Signetrail review UI: http://{host}:{port}")
@@ -42,11 +51,67 @@ def serve(home: Path, host: str = "127.0.0.1", port: int = 8765) -> None:
 
 class SignetrailHandler(BaseHTTPRequestHandler):
     control: ControlPlane
+    architect_token: str = ""
+
+    # ---- local architect checks -------------------------------------
+
+    def _port(self) -> int:
+        return int(self.server.server_address[1])
+
+    def _allowed_hosts(self) -> set[str]:
+        port = self._port()
+        names = set(LOOPBACK_NAMES)
+        bound = str(self.server.server_address[0])
+        if bound not in {"0.0.0.0", "::", ""}:
+            names.add(bound)
+        hosts = {f"{name}:{port}" for name in names}
+        if port == 80:
+            hosts |= names
+        return hosts
+
+    def _allowed_origins(self) -> set[str]:
+        return {f"http://{host}" for host in self._allowed_hosts()}
+
+    def _host_ok(self) -> bool:
+        return self.headers.get("Host", "").strip().lower() in self._allowed_hosts()
+
+    def _decision_refusal(self) -> tuple[int, str] | None:
+        """Return (status, reason) when a decision POST is not from the verified local architect."""
+        origin = self.headers.get("Origin")
+        if origin is not None and origin.strip().lower() not in self._allowed_origins():
+            return 403, "origin is not the local review UI"
+        fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if fetch_site and fetch_site not in {"same-origin", "none"}:
+            return 403, "request came from another site"
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            return 415, "decision requests must be application/json"
+        supplied = self.headers.get("X-Signetrail-Token") or ""
+        expected = type(self).architect_token or ""
+        if not expected or not supplied or not hmac.compare_digest(supplied.encode(), expected.encode()):
+            return 401, "no verified architect identity"
+        return None
+
+    def _refuse_decision(self, path: str, status: int, reason: str, claimed_role: str | None = None) -> None:
+        try:
+            self.control.record_decision_refusal(
+                path=path,
+                status=status,
+                reason=reason,
+                claimed_role=claimed_role,
+                origin=self.headers.get("Origin"),
+            )
+        except Exception:
+            pass
+        self._json({"error": f"decision refused: {reason}"}, status)
 
     def log_message(self, format: str, *args: Any) -> None:
         return
 
     def do_GET(self) -> None:
+        if not self._host_ok():
+            self._json({"error": "invalid host"}, 403)
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/api/status":
@@ -97,9 +162,30 @@ class SignetrailHandler(BaseHTTPRequestHandler):
         self._static(path)
 
     def do_POST(self) -> None:
+        if not self._host_ok():
+            self._json({"error": "invalid host"}, 403)
+            return
         parsed = urlparse(self.path)
         path = parsed.path
+        is_decision = (path.startswith("/api/requests/") and path.endswith("/decide")) or (
+            path.startswith("/api/agents/") and path.endswith("/intervene")
+        )
         body = self._read_json()
+        if is_decision:
+            role_value = body.get("role")
+            declared = role_value.strip().lower() if isinstance(role_value, str) else ""
+            if declared in {"agent", "monitor"}:
+                # Keep the existing answer for a declared agent or monitor: 403.
+                self._refuse_decision(path, 403, f"{declared} cannot decide; only a human architect can",
+                                      claimed_role=declared)
+                return
+            refusal = self._decision_refusal()
+            if refusal is not None:
+                self._refuse_decision(path, refusal[0], refusal[1], claimed_role=declared or None)
+                return
+            if not declared:
+                self._refuse_decision(path, 403, "no role given", claimed_role=None)
+                return
         if path == "/api/demo":
             self.control.reset_runtime_state()
             report = run_injection(self.control)
@@ -112,12 +198,12 @@ class SignetrailHandler(BaseHTTPRequestHandler):
                 item = self.control.decide_request(
                     request_id,
                     approved=bool(body.get("approved")),
-                    role=str(body.get("role") or "architect"),
+                    role=str(body.get("role")),
                     actor_id=str(body.get("actor_id") or "architect"),
                     note=str(body.get("note") or ""),
                 )
             except AuthorityError as exc:
-                self._json({"error": str(exc)}, 403)
+                self._refuse_decision(path, 403, str(exc), claimed_role=str(body.get("role")))
                 return
             except (KeyError, ValueError) as exc:
                 self._json({"error": str(exc)}, 400)
@@ -130,12 +216,12 @@ class SignetrailHandler(BaseHTTPRequestHandler):
                 record = self.control.intervene(
                     agent_id,
                     str(body.get("action") or ""),
-                    role=str(body.get("role") or "architect"),
+                    role=str(body.get("role")),
                     actor_id=str(body.get("actor_id") or "architect"),
                     reason=str(body.get("reason") or ""),
                 )
             except AuthorityError as exc:
-                self._json({"error": str(exc)}, 403)
+                self._refuse_decision(path, 403, str(exc), claimed_role=str(body.get("role")))
                 return
             except (KeyError, ValueError) as exc:
                 self._json({"error": str(exc)}, 400)
@@ -199,6 +285,19 @@ class SignetrailHandler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
             return
         data = target.read_bytes()
+        if target.name == "index.html" and target.parent == WEB_DIR:
+            token = type(self).architect_token or ""
+            meta = f'<meta name="signetrail-ui-token" content="{token}" />'.encode("utf-8")
+            data = data.replace(b"</head>", meta + b"\n  </head>", 1)
+            self.send_response(200)
+            self.send_header("Content-Type", CONTENT_TYPES[".html"])
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         self.send_response(200)
         self.send_header("Content-Type", CONTENT_TYPES.get(target.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(data)))

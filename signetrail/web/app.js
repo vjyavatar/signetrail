@@ -1,7 +1,20 @@
 const state = { queue: [], selected: null };
 
+function uiToken() {
+  const meta = document.querySelector('meta[name="signetrail-ui-token"]');
+  return meta ? meta.getAttribute("content") || "" : "";
+}
+
+function withToken(options) {
+  const opts = { ...(options || {}) };
+  if ((opts.method || "GET").toUpperCase() === "POST") {
+    opts.headers = { ...(opts.headers || {}), "X-Signetrail-Token": uiToken() };
+  }
+  return opts;
+}
+
 async function api(path, options) {
-  const response = await fetch(path, options);
+  const response = await fetch(path, withToken(options));
   if (!response.ok) {
     throw new Error(`${path} failed: ${response.status}`);
   }
@@ -323,11 +336,11 @@ async function intervene(agentId, action) {
 }
 
 async function decideRequest(requestId, approved, role) {
-  const response = await fetch(`/api/requests/${requestId}/decide`, {
+  const response = await fetch(`/api/requests/${requestId}/decide`, withToken({
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ approved, role, actor_id: role }),
-  });
+  }));
   const payload = await response.json();
   if (!response.ok) {
     alert(payload.error || "decision rejected");

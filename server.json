@@ -3,12 +3,12 @@
   "name": "io.github.vjyavatar/signetrail",
   "title": "Signetrail",
   "description": "Local and remote oversight for AI agents: registry, tamper-evident log, review queue.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/vjyavatar/signetrail/releases/download/v0.3.1/signetrail-0.3.1.mcpb",
-      "fileSha256": "402fc41fb6d210685948bdcbc7fde93ee67b357a4ba660ff9e18b23b885309fc",
+      "identifier": "https://github.com/vjyavatar/signetrail/releases/download/v0.3.2/signetrail-0.3.2.mcpb",
+      "fileSha256": "9fb2e3775afd1b52276ac93440507098fe7926144823896be1ceacb9549c32a8",
       "transport": {
         "type": "stdio"
       }

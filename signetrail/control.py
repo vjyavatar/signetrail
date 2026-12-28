@@ -224,7 +224,14 @@ class ControlPlane:
         if action not in {"pause", "quarantine", "revoke", "retire", "release"}:
             raise ValueError(f"unknown intervention: {action}")
         if role == "control_plane" and action == "pause":
-            pass
+            # The control plane may pause on its own only when the job's preset
+            # budget limit is actually exceeded. Every other pause is the
+            # human architect's decision. The reason text is not trusted.
+            if not self._preset_budget_exceeded(agent_id):
+                raise AuthorityError(
+                    "control_plane can pause only when the preset budget limit is reached; "
+                    "other pauses need the human architect"
+                )
         else:
             require_architect(role, action=f"{action} an agent")
         state = {
@@ -534,8 +541,52 @@ class ControlPlane:
             return "unknown-language"
         return event.event_type
 
+    def _preset_budget_exceeded(self, agent_id: str) -> bool:
+        agent = self.registry.get_agent(agent_id)
+        if not agent:
+            return False
+        job = self.registry.get_job(str(agent.get("job_id") or "")) or {}
+        usage = job.get("usage") or {}
+        budget = job.get("budget") or {}
+        return any(
+            int(usage.get(key) or 0) > int(budget.get(key) or 0) > 0
+            for key in ("steps", "tool_calls", "messages", "spawns")
+        )
+
     def verify_log(self) -> dict[str, Any]:
         return self.log.verify()
+
+    def record_decision_refusal(
+        self,
+        *,
+        path: str,
+        status: int,
+        reason: str,
+        claimed_role: str | None,
+        origin: str | None,
+    ) -> dict[str, Any]:
+        """Append a refused review-screen decision to the hash-chained log.
+
+        The entry is an intervention record with action "refused". It never
+        changes an agent's state, and it is recorded as control_plane, never as
+        the architect.
+        """
+        return self._log_decision(
+            "intervention",
+            role="control_plane",
+            actor_id="control-plane",
+            job_id="unassigned",
+            payload={
+                "action": "refused",
+                "decision_refused": True,
+                "finding": f"review-screen decision refused: {reason}",
+                "path": path,
+                "status": status,
+                "reason": reason,
+                "claimed_role": claimed_role,
+                "origin": origin,
+            },
+        )
 
     def decision_log(self) -> list[dict[str, Any]]:
         rows = []
@@ -640,6 +691,7 @@ class ControlPlane:
 
     def reset_runtime_state(self) -> None:
         """Clear local demo state. The control plane owns this path; agents do not."""
+        self.log.clear_anchor()
         for path in (
             self.home / "log.jsonl",
             self.home / "evidence" / "log.jsonl",

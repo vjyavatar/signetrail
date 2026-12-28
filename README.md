@@ -2,7 +2,7 @@
 
 Signetrail is a local, model-agnostic oversight app for AI agents. The trusted enforcement is the app itself: an external control plane, a tamper-evident log, and fixed rules. Monitors advise and score. They cannot disable logging, approve permissions, approve reviews, or approve updates.
 
-This version runs on one machine, with a read-only hosted demo for remote MCP. The source and the 0.3.1 release are public on GitHub, and both the local MCP bundle and the remote demo endpoint are listed in the MCP registry. The Python app is the primary implementation. A Spring AI module in `spring/` provides the same local oversight CLI and a read-only MCP server.
+This version runs on one machine, with a read-only hosted demo for remote MCP. The source and the 0.3.2 release are public on GitHub, and both the local MCP bundle and the remote demo endpoint are listed in the MCP registry. The Python app is the primary implementation. A Spring AI module in `spring/` provides the same local oversight CLI and a read-only MCP server.
 
 Copyright (c) 2026 Vijay Saradhi Dhulipala. All rights reserved.
 
@@ -50,6 +50,20 @@ python3 -m signetrail mcp
 python3 -m unittest discover -s tests -v
 ```
 
+### How the local architect is identified
+
+- Each `serve` start creates a random local token. It is placed only in the review page served from this machine.
+- The review page sends that token as the `X-Signetrail-Token` header on every decision.
+- A decision is accepted only when all of these hold:
+  - the token matches
+  - the body names `role: architect`
+  - `Origin`, if sent, is the local review UI (`http://127.0.0.1:<port>` or `http://localhost:<port>`)
+  - `Content-Type` is `application/json`
+  - `Host` is this local server
+- A missing role is refused. It is no longer treated as the architect.
+- Every refusal is written to the hash-chained log as an intervention with action `refused`, recorded as `control_plane`.
+- There is no separate login. Anyone or any program on this machine that can open the review page can read the token. The token stops other websites and callers that never loaded the page.
+
 State lives in `./var` by default. Pass `--home` to use another directory. The MCP server also reads `SIGNETRAIL_HOME`.
 
 Optional remote monitors: set `SIGNETRAIL_MONITOR_A_URL` and `SIGNETRAIL_MONITOR_B_URL`. If those are unset, the local monitors run.
@@ -71,11 +85,11 @@ Spring AI chat stays off unless a model is configured. The MCP server exposes th
 
 Signetrail supports both a local MCP server and a remote MCP address. The remote address is a public demo that uses built-in example data only.
 
-The public listing is [io.github.vjyavatar/signetrail](https://registry.modelcontextprotocol.io/v0/servers/io.github.vjyavatar%2Fsignetrail/versions/latest), version 0.3.1. It lists both the local MCP bundle on the [v0.3.1 release](https://github.com/vjyavatar/signetrail/releases/tag/v0.3.1) (stdio transport) and the remote Streamable HTTP demo at `https://signetrail-mcp.onrender.com/mcp`.
+The public listing is [io.github.vjyavatar/signetrail](https://registry.modelcontextprotocol.io/v0/servers/io.github.vjyavatar%2Fsignetrail/versions/latest), version 0.3.2. It lists both the local MCP bundle on the [v0.3.2 release](https://github.com/vjyavatar/signetrail/releases/tag/v0.3.2) (stdio transport) and the remote Streamable HTTP demo at `https://signetrail-mcp.onrender.com/mcp`.
 
 ### Local
 
-Download `signetrail-0.3.1.mcpb` from the release and open it with an MCP client that supports MCP bundles. The bundle starts the read-only MCP server on your computer.
+Download `signetrail-0.3.2.mcpb` from the release and open it with an MCP client that supports MCP bundles. The bundle starts the read-only MCP server on your computer.
 
 From a source checkout, start the same local server with:
 
@@ -111,7 +125,7 @@ No sign-in and no API key are needed. The remote demo uses built-in synthetic Si
 
 The demo source is in `hosted/`. A remote server for real agent logs would need a login, and it would need a decision about where those logs are stored. The local server remains the place for logs that should stay on one machine.
 
-The MCP registry listing for version 0.3.1 includes both the local bundle and this remote Streamable HTTP URL.
+The MCP registry listing for version 0.3.2 includes both the local bundle and this remote Streamable HTTP URL.
 
 The MCP tools stay read-only in both modes. They do not approve permissions, edit the log, release an agent, or change policy.
 
@@ -142,3 +156,16 @@ The Python suite covers the log chain, unregistered agents, unknown-language ran
 ## Design
 
 See `DESIGN.md`, `ARCHITECT-ROLE.md`, and `docs/architect-workflow.md`.
+
+### Log anchor (local change, not released)
+
+- After every append, Signetrail writes a signed checkpoint of the latest sequence number and hash to `anchor/checkpoint.json`, with its key in `anchor/checkpoint.key`. Both are outside `log.jsonl` and `evidence/log.jsonl`.
+- `verify` fails if the newest entries were cut from both copies, if the checkpoint is missing, or if its signature is wrong.
+- Limit: the anchor is on the same machine. Someone who can read the key and rewrite the checkpoint, or who restores an older signed checkpoint together with the matching older logs, can still cut the tail without detection. Copying the checkpoint off the machine is still only designed.
+- A log written before this change has no checkpoint, so `verify` reports it as unconfirmed until it is reset or migrated.
+
+### Who can pause (local change, not released)
+
+- The control plane can pause an agent on its own only when that job's preset budget limit is actually exceeded. The reason text is not trusted.
+- Any other pause, and every release, needs the human architect.
+- Agents and monitors still cannot pause, approve, or release.

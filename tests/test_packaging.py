@@ -12,11 +12,11 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(server["$schema"], "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json")
         self.assertEqual(server["name"], SERVER_NAME)
         self.assertLessEqual(len(server["description"]), 100)
-        self.assertEqual(server["version"], "0.3.1")
+        self.assertEqual(server["version"], "0.3.2")
         self.assertNotIn("repository", server)
         package = server["packages"][0]
         self.assertEqual(package["registryType"], "mcpb")
-        self.assertEqual(package["identifier"], "https://github.com/vjyavatar/signetrail/releases/download/v0.3.1/signetrail-0.3.1.mcpb")
+        self.assertEqual(package["identifier"], "https://github.com/vjyavatar/signetrail/releases/download/v0.3.2/signetrail-0.3.2.mcpb")
         self.assertEqual(len(package["fileSha256"]), 64)
         self.assertEqual(package["transport"]["type"], "stdio")
         remote = server["remotes"][0]

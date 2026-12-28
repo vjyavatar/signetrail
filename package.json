@@ -1,6 +1,6 @@
 {
   "name": "signetrail",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Local MCP metadata for Signetrail. The runnable package is the Python distribution.",
   "license": "UNLICENSED",

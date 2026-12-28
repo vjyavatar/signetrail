@@ -35,7 +35,7 @@ The server speaks MCP over stdio. Point a local MCP client at that command. See 
 
 - schema: `https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json`
 - intended name: `io.github.vjyavatar/signetrail`
-- intended package: PyPI `signetrail` `0.3.1`
+- intended package: PyPI `signetrail` `0.3.2`
 - stdio transport, `runtimeHint` `uvx`, positional argument `mcp`
 - description is under the 100-character registry limit
 - README contains `mcp-name: io.github.vjyavatar/signetrail` for later PyPI ownership verification
